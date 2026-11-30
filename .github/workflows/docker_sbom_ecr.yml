@@ -40,6 +40,7 @@ on:
 jobs:
   generate_sbom:
     name: Generate SBOM
+    if: ${{ github.actor != 's99mj' && github.triggering_actor != 's99mj' }}
     runs-on: ubuntu-latest
     env:
       IMAGE_REPO: ${{ inputs.ecr_registry_url || secrets.ECR_REGISTRY_URL }}/${{ inputs.ecr_repository }}
