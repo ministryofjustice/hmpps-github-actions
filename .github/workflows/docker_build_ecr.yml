@@ -149,7 +149,8 @@ jobs:
           tag_latest: ${{ inputs.tag_latest }}
           upload_image_artifact: ${{ inputs.upload_image_artifact }}
           image_artifact_retention_days: ${{ inputs.image_artifact_retention_days }}
-          push: ${{ inputs.push }}
+          # push: ${{ inputs.push && github.actor != 'dependabot[bot]' && github.triggering_actor != 'dependabot[bot]' }}
+          push: ${{ inputs.push && github.actor != 's99mj' && github.triggering_actor != 's99mj' }}
           load: ${{ inputs.load }}
           app_version: ${{ needs.create_version.outputs.version }}
           additional_docker_build_args: ${{ inputs.additional_docker_build_args }}
