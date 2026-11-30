@@ -32,6 +32,7 @@ on:
 jobs:
   generate_sbom:
     name: Generate SBOM
+    if: ${{ github.actor != 'dependabot[bot]' && github.triggering_actor != 'dependabot[bot]' && github.actor != 's99mj' && github.triggering_actor != 's99mj' }}
     runs-on: ubuntu-latest
     env:
       IMAGE_REF: ${{ inputs.docker_registry }}/${{ inputs.registry_org }}/${{ inputs.image_name || github.event.repository.name }}:${{ inputs.app_version }}
