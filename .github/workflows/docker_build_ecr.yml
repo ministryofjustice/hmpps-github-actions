@@ -112,7 +112,6 @@ jobs:
     outputs:
       version: ${{ steps.image_version.outputs.version }}
       ecr_repository: ${{ steps.image_version.outputs.ecr_repository }}
-      # should_push: ${{ inputs.push && github.actor != 'dependabot[bot]' && github.triggering_actor != 'dependabot[bot]' }}
       should_push: ${{ inputs.push && github.actor != 's99mj' && github.triggering_actor != 's99mj' }}
     steps:
       - id: app_version
