@@ -24,7 +24,7 @@ jobs:
 
       - name: Download .ruff.toml configuration file
         run: |
-          curl -o .ruff.toml https://raw.githubusercontent.com/ministryofjustice/hmpps-sre-python-lib/main/.ruff.toml
+          curl -o .ruff.toml https://ministryofjustice.github.io/hmpps-sre-python-lib/ruff.toml
   
       - name: Install Ruff
         run: |
