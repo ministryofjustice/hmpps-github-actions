@@ -2,19 +2,14 @@ name: Create ephemeral deployment (reusable)
 
 on:
   workflow_call:
-    inputs:
-      pr_number:
-        description: "PR number (required for issue_comment events where github.event.pull_request is unavailable)"
-        required: false
-        type: string
 
 jobs:
   prepare_deployment_context:
     name: Prepare deployment context/variables
     runs-on: ubuntu-latest
     env:
-      PR_NUMBER: ${{ inputs.pr_number || github.event.pull_request.number }}
-      RELEASE_NAME: ${{ github.event.repository.name }}-pr-${{ inputs.pr_number || github.event.pull_request.number }}
+      PR_NUMBER: ${{ github.event.pull_request.number }}
+      RELEASE_NAME: ${{ github.event.repository.name }}-pr-${{ github.event.pull_request.number }}
     outputs:
       release_name: ${{ steps.set-outputs.outputs.release_name }}
       ingress_host: ${{ steps.set-outputs.outputs.ingress_host }}
@@ -27,21 +22,16 @@ jobs:
 
       - name: Apply substitutions
         run: |
-          # Substitute PR_NUMBER and RELEASE_NAME using yq
-          yq -i "(.generic-service.nameOverride | select(. == \"\$RELEASE_NAME\")) = \"$RELEASE_NAME\"" helm_deploy/values-pr.yaml
-          yq -i "(.generic-service.ingress.host | select(contains(\"\$PR_NUMBER\"))) |= sub(\"\\\$PR_NUMBER\", \"$PR_NUMBER\")" helm_deploy/values-pr.yaml
-          yq -i "(.generic-service.env.INGRESS_URL | select(contains(\"\$PR_NUMBER\"))) |= sub(\"\\\$PR_NUMBER\", \"$PR_NUMBER\")" helm_deploy/values-pr.yaml
-          yq -i "(.generic-service.env.DEPLOYMENT_NAME | select(contains(\"\$PR_NUMBER\"))) |= sub(\"\\\$PR_NUMBER\", \"$PR_NUMBER\")" helm_deploy/values-pr.yaml
-          yq -i "(.generic-prometheus-alerts.targetApplication | select(. == \"\$RELEASE_NAME\")) = \"$RELEASE_NAME\"" helm_deploy/values-pr.yaml
-
-          cat helm_deploy/values-pr.yaml
+          # Only the listed placeholders are replaced - any other $ in the file is left alone
+          envsubst '$PR_NUMBER $RELEASE_NAME' < helm_deploy/values-pr.yaml > values-pr.resolved.yaml
+          cat values-pr.resolved.yaml
 
       - name: Set Outputs
         id: set-outputs
         run: |
-          echo "ingress_host=$(yq '.generic-service.ingress.host' helm_deploy/values-pr.yaml)" >> $GITHUB_OUTPUT
+          echo "ingress_host=$(yq '.generic-service.ingress.host' values-pr.resolved.yaml)" >> $GITHUB_OUTPUT
           echo "release_name=$RELEASE_NAME" >> $GITHUB_OUTPUT
-          echo "processed_yaml_b64=$(base64 -w 0 < helm_deploy/values-pr.yaml)" >> $GITHUB_OUTPUT
+          echo "processed_yaml_b64=$(base64 -w 0 < values-pr.resolved.yaml)" >> $GITHUB_OUTPUT
 
   build_docker:
     name: Build docker image
@@ -83,7 +73,7 @@ jobs:
     # environment-scoped secret, and repos shouldn't have to restate it as config
     environment: 'dev'
     env:
-      PR_NUMBER: ${{ inputs.pr_number || github.event.pull_request.number }}
+      PR_NUMBER: ${{ github.event.pull_request.number }}
       NAMESPACE: ${{ secrets.KUBE_NAMESPACE }}
       RELEASE_NAME: ${{ needs.prepare_deployment_context.outputs.release_name }}
       INGRESS_HOST: ${{ needs.prepare_deployment_context.outputs.ingress_host }}
@@ -105,7 +95,7 @@ jobs:
             -n $NAMESPACE \\"
           fi
           upgrade_cmd+="
-            --reuse-values \\
+            --reset-then-reuse-values \\
             --set-string generic-service.env.KEY=value \\
             --set-string generic-service.env.OTHER_KEY=value"
 
