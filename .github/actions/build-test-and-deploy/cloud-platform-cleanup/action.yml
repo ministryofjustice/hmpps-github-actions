@@ -29,13 +29,15 @@ inputs:
 runs:
   using: composite
   steps:
-    - uses: actions/checkout@v4
+    - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      with:
+        persist-credentials: false
 
-    - uses: ministryofjustice/hmpps-github-shared-actions/.github/actions/tool-installers/setup-helm@c89a206b6b32888d13f6aec01af0f7694df6b42f # v1.0.19
-    - uses: ministryofjustice/hmpps-github-shared-actions/.github/actions/tool-installers/setup-kubectl@c89a206b6b32888d13f6aec01af0f7694df6b42f # v1.0.19
+    - uses: ministryofjustice/hmpps-github-shared-actions/.github/actions/tool-installers/setup-helm@a72e9a2ee67d147544c72b40f576e27de7d1e0d3 # v1.1.11
+    - uses: ministryofjustice/hmpps-github-shared-actions/.github/actions/tool-installers/setup-kubectl@a72e9a2ee67d147544c72b40f576e27de7d1e0d3 # v1.1.11
 
     - name: Authenticate
-      uses: ministryofjustice/hmpps-github-shared-actions/.github/actions/build-test-and-deploy/cloud-platform-auth@c89a206b6b32888d13f6aec01af0f7694df6b42f # v1.0.19
+      uses: ministryofjustice/hmpps-github-shared-actions/.github/actions/build-test-and-deploy/cloud-platform-auth@a72e9a2ee67d147544c72b40f576e27de7d1e0d3 # v1.1.11
       with:
         api: ${{ inputs.api }}
         cert: ${{ inputs.cert }}

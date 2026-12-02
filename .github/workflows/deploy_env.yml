@@ -3,6 +3,10 @@ name: Build & push docker image and deploy to environment
 on:
   workflow_call:
     inputs:
+      dryrun:
+        default: false
+        required: false
+        type: boolean
       environment:
         description: Environment
         required: true
@@ -80,13 +84,35 @@ on:
         default: true
         type: boolean
 
+    # Required when secrets are explicitly mentioned (best practice)
+    # Ignored when they're inherited
+    secrets:
+      KUBE_CLUSTER:
+        required: false
+      KUBE_NAMESPACE:
+        required: false
+      KUBE_CERT:
+        required: false
+      KUBE_TOKEN:
+        required: false
+      HMPPS_SRE_SLACK_BOT_TOKEN:
+        required: false
+        
+    outputs:
+      deploy_outcome:
+        description: Deployment job outcome
+        value: ${{ jobs.deploy_env.outputs.deploy_outcome }}
+
 permissions:
   contents: read
 
 jobs:
 
   deploy_env:
+    outputs:
+      deploy_outcome: ${{ steps.deploy.outcome }}
     name: Deploy to ${{ inputs.environment }}
+    if: ${{ github.actor != 'dependabot[bot]' && github.triggering_actor != 'dependabot[bot]' }}
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
@@ -94,13 +120,13 @@ jobs:
       name: ${{ inputs.environment }}
       url: ${{ inputs.environment_url }}
     steps:
-      - uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0 # v7.0.0
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
           persist-credentials: false
-      - uses: ministryofjustice/hmpps-github-shared-actions/.github/actions/tool-installers/setup-helm@c89a206b6b32888d13f6aec01af0f7694df6b42f # v1.0.19
-      - uses: ministryofjustice/hmpps-github-shared-actions/.github/actions/tool-installers/setup-kubectl@c89a206b6b32888d13f6aec01af0f7694df6b42f # v1.0.19
-      - uses: ministryofjustice/hmpps-github-shared-actions/.github/actions/build-test-and-deploy/cloud-platform-auth@c89a206b6b32888d13f6aec01af0f7694df6b42f # v1.0.19
+      - uses: ministryofjustice/hmpps-github-shared-actions/.github/actions/tool-installers/setup-helm@a72e9a2ee67d147544c72b40f576e27de7d1e0d3 # v1.1.11
+      - uses: ministryofjustice/hmpps-github-shared-actions/.github/actions/tool-installers/setup-kubectl@a72e9a2ee67d147544c72b40f576e27de7d1e0d3 # v1.1.11
+      - uses: ministryofjustice/hmpps-github-shared-actions/.github/actions/build-test-and-deploy/cloud-platform-auth@a72e9a2ee67d147544c72b40f576e27de7d1e0d3 # v1.1.11
         with:
           api: https://${{ secrets.KUBE_CLUSTER }}
           cert: ${{ secrets.KUBE_CERT }}
@@ -122,7 +148,7 @@ jobs:
 
       # Version history
       - name: get version history
-        uses: ministryofjustice/hmpps-github-shared-actions/.github/actions/version_history@c89a206b6b32888d13f6aec01af0f7694df6b42f # v1.0.19
+        uses: ministryofjustice/hmpps-github-shared-actions/.github/actions/version_history@a72e9a2ee67d147544c72b40f576e27de7d1e0d3 # v1.1.11
         if: ${{ inputs.show_changelog }}
         id: version_history
         with:
@@ -135,6 +161,7 @@ jobs:
       - uses: ministryofjustice/hmpps-github-shared-actions/.github/actions/build-test-and-deploy/cloud-platform-deploy@ephemeral-deployment # WORKFLOW_VERSION
         id: deploy
         with:
+          dryrun: ${{ inputs.dryrun }}
           environment: ${{ inputs.environment }}
           version: ${{ inputs.app_version }}
           k8s_deployment_name: ${{ inputs.k8s_deployment_name }}
@@ -154,7 +181,7 @@ jobs:
       # Notification bit - always send prod releases to dps-releases - CVA3MKDTR
       - if: ${{ always() && ( inputs.environment == 'prod' || inputs.environment == 'production' ) }}
         id: prod-dps-slack
-        uses: ministryofjustice/hmpps-github-shared-actions/.github/actions/slack_release_results@c89a206b6b32888d13f6aec01af0f7694df6b42f # v1.0.19
+        uses: ministryofjustice/hmpps-github-shared-actions/.github/actions/slack_release_results@a72e9a2ee67d147544c72b40f576e27de7d1e0d3 # v1.1.11
         with:
           channel_id: 'CVA3MKDTR'
           environment: ${{ inputs.environment }}
@@ -167,7 +194,7 @@ jobs:
       # Optional prod releases slack channel (using PROD_RELEASES_SLACK_CHANNEL variable)
       - if: ${{ always() && ( inputs.slack_notification == 'true' && steps.set-slack-channel-id.outputs.slack_channel_id != '' ) }}
         id: send-release-slack
-        uses: ministryofjustice/hmpps-github-shared-actions/.github/actions/slack_release_results@c89a206b6b32888d13f6aec01af0f7694df6b42f # v1.0.19
+        uses: ministryofjustice/hmpps-github-shared-actions/.github/actions/slack_release_results@a72e9a2ee67d147544c72b40f576e27de7d1e0d3 # v1.1.11
         with:
           channel_id: ${{ steps.set-slack-channel-id.outputs.slack_channel_id }}
           environment: ${{ inputs.environment }}
