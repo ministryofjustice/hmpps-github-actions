@@ -2,6 +2,12 @@ name: Create ephemeral deployment (reusable)
 
 on:
   workflow_call:
+    inputs:
+      docker_registry:
+        description: "Registry the PR image is pushed to - 'ghcr.io' or 'ecr'"
+        required: false
+        default: 'ghcr.io'
+        type: string
 
 jobs:
   prepare_deployment_context:
@@ -35,6 +41,7 @@ jobs:
 
   build_docker:
     name: Build docker image
+    if: ${{ inputs.docker_registry != 'ecr' }}
     needs:
       - prepare_deployment_context
     uses: ministryofjustice/hmpps-github-actions/.github/workflows/docker_build.yml@ephemeral-deployment
@@ -45,23 +52,44 @@ jobs:
       push: true
       docker_multiplatform: false
 
+  build_docker_ecr:
+    name: Build docker image (ECR)
+    if: ${{ inputs.docker_registry == 'ecr' }}
+    needs:
+      - prepare_deployment_context
+    uses: ministryofjustice/hmpps-github-actions/.github/workflows/docker_build_ecr.yml@ephemeral-deployment
+    secrets: inherit
+    with:
+      tag_latest: false
+      push: true
+      docker_multiplatform: false
+
   deploy_ephemeral:
     name: Create ephemeral deployment
+    # Exactly one of the build jobs runs - the other is skipped, which would otherwise
+    # skip this job too
+    if: ${{ !cancelled() && needs.prepare_deployment_context.result == 'success' && (needs.build_docker.result == 'success' || needs.build_docker_ecr.result == 'success') }}
     needs:
       - build_docker
+      - build_docker_ecr
       - prepare_deployment_context
     uses: ministryofjustice/hmpps-github-actions/.github/workflows/deploy_env.yml@ephemeral-deployment
     secrets: inherit
     with:
       environment: 'dev'
       environment_url: 'https://${{ needs.prepare_deployment_context.outputs.ingress_host }}'
-      app_version: '${{ needs.build_docker.outputs.app_version }}'
+      app_version: '${{ needs.build_docker.outputs.app_version || needs.build_docker_ecr.outputs.app_version }}'
+      # ECR images live under an account-specific registry, so the chart can't hold the
+      # repository - same as the --set the ECR pipelines pass to deploy_to_env
+      helm_additional_args: ${{ inputs.docker_registry == 'ecr' && format('--set generic-service.image.repository={0}/{1}', vars.CLOUD_PLATFORM_ECR_REGISTRY_URL, vars.ECR_REPOSITORY || github.event.repository.name) || '' }}
       helm_release_name: ${{ needs.prepare_deployment_context.outputs.release_name }}
       helm_values_file_b64: ${{ needs.prepare_deployment_context.outputs.processed_yaml_b64 }}
       ephemeral: true
 
   comment_pr:
     name: Post environment details on PR
+    # Explicit because the default success() check also looks at the skipped build job
+    if: ${{ !cancelled() && needs.deploy_ephemeral.result == 'success' }}
     needs:
       - prepare_deployment_context
       - deploy_ephemeral
