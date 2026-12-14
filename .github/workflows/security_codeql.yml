@@ -48,7 +48,7 @@ jobs:
       id: codeql_analysis
       uses: github/codeql-action/analyze@819595899d1cfe1cc8699600736abce75d59edb3 # v4.39.6
     - name: CodeQL slack notification
-      uses: ministryofjustice/hmpps-github-shared-actions/.github/actions/slack_codescan_notification@a72e9a2ee67d147544c72b40f576e27de7d1e0d3 # v1.1.11
+      uses: ministryofjustice/hmpps-github-shared-actions/.github/actions/slack_codescan_notification@8cbe7e9a1468815373725a303e5b61e498fecd3c # v1.1.12
       if: (failure() || steps.codeql_analysis.outcome == 'failure') && inputs.channel_id != 'NO_SLACK'
       with:
         title: "CodeQL ${{ inputs.languages }} check"
