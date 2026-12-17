@@ -1,35 +1,4 @@
 {
-  "extends": [
-    "config:base"
-  ],
-  "labels": [
-    "dependencies",
-    "github-actions"
-  ],
-  "packageRules": [
-    {
-      "matchManagers": ["github-actions"],
-      "matchFileNames": [
-        "**/.github/workflows/**/*.ya?ml",
-        "**/.github/actions/**/*.ya?ml"
-      ],
-      "separateMinorPatch": true,
-      "enabled": true
-    },
-    {
-      "matchManagers": ["github-actions"],
-      "matchPackagePrefixes": ["ministryofjustice/hmpps-github-shared-actions"],
-      "pinDigests": true,
-      "minimumReleaseAge": null
-    },
-    {
-      "matchManagers": ["github-actions"],
-      "excludePackagePrefixes": [
-        "ministryofjustice/hmpps-github-actions",
-        "ministryofjustice/hmpps-github-shared-actions"
-      ],
-      "pinDigests": true
-    }
-  ],
-  "platformCommit": "enabled"
+  "$schema": "https://docs.renovatebot.com/renovate-schema.json",
+  "extends": ["github>ministryofjustice/hmpps-renovate-config:node-preview"]
 }
