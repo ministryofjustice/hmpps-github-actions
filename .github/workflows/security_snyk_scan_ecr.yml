@@ -88,7 +88,7 @@ jobs:
           persist-credentials: false
       - name: Run Snyk Security Scan
         id: snyk-scan
-        uses: ministryofjustice/hmpps-github-shared-actions/.github/actions/snyk-scan@5222a98484524058c583253d7c0678a1b2298518 # fix/reduce_slack_summary
+        uses: ministryofjustice/hmpps-github-shared-actions/.github/actions/snyk-scan@54cc454e0ac51b795dee187475bb65ea0cc4b01a # fix/reduce_slack_summary
         with:
           subproject: ${{ inputs.subproject }}
           severity: ${{ inputs.severity }}
