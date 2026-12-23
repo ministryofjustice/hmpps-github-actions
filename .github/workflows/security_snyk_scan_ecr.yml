@@ -71,12 +71,24 @@ jobs:
       actions: read
       id-token: write
     steps:
+      - name: Free disk space for image scan
+        if: inputs.scan_type == 'image'
+        shell: bash
+        run: |
+          echo "Disk before clean-up:"; df -h /
+          sudo rm -rf /usr/local/lib/android &   # Android SDK
+          sudo rm -rf /usr/share/dotnet &        # .NET SDKs
+          sudo rm -rf /opt/ghc /usr/local/.ghcup &  # Haskell
+          sudo rm -rf /usr/share/swift /usr/local/share/boost /usr/local/julia* &
+          wait
+          sudo docker image prune --all --force >/dev/null || true
+          echo "Disk after clean-up:"; df -h /
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
       - name: Run Snyk Security Scan
         id: snyk-scan
-        uses: ministryofjustice/hmpps-github-shared-actions/.github/actions/snyk-scan@8cbe7e9a1468815373725a303e5b61e498fecd3c # v1.1.12
+        uses: ministryofjustice/hmpps-github-shared-actions/.github/actions/snyk-scan@54cc454e0ac51b795dee187475bb65ea0cc4b01a # fix/reduce_slack_summary
         with:
           subproject: ${{ inputs.subproject }}
           severity: ${{ inputs.severity }}
