@@ -73,7 +73,7 @@ jobs:
     - name:  Run translator to convert to a Slack-compatible table # returns SLACK_TXT
       id: slack-format
       if: steps.npm.outcome == 'failure' && inputs.channel_id != 'NO_SLACK'
-      uses: ministryofjustice/hmpps-github-shared-actions/.github/actions/auditjson_to_slack@6287a76c79e283c968590c9486cb30c91b61a32d
+      uses: ministryofjustice/hmpps-github-shared-actions/.github/actions/auditjson_to_slack@695c4431a2788f2f8678beaac28a04d4133939d2
       with:
         input_file: 'npm-security-check-reports.json'
       # Slack notification if there either of the two audits fail
