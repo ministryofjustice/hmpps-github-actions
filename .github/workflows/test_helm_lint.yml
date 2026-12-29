@@ -35,11 +35,26 @@ jobs:
     name: Helm lint
     runs-on: ubuntu-latest
     steps:
-    - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6
-    - uses: ministryofjustice/hmpps-github-shared-actions/.github/actions/tool-installers/setup-helm@e0e6abc2f67f2bbb81a74610d6c307ab468a1a77 # v1
+    - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      with:
+        persist-credentials: false
+    - uses: ministryofjustice/hmpps-github-shared-actions/.github/actions/tool-installers/setup-helm@8cbe7e9a1468815373725a303e5b61e498fecd3c # v1.1.12
     - name: 'Run helm lint commands'
       shell: bash
+      env:
+        HELM_DIR: ${{ inputs.helm_dir }}
+        CHART_NAME: ${{ inputs.chart_name }}
+        ENVIRONMENT: ${{ inputs.environment }}
+        HELM_ADDITIONAL_ARGS: ${{ inputs.helm_additional_args }}
       run: | 
-          cd ${{ inputs.helm_dir }}
-          helm dependency update "${{ inputs.chart_name }}"
-          helm lint "${{ inputs.chart_name }}" --values=values-"${{ inputs.environment }}".yaml ${{ inputs.helm_additional_args }}
+          set -euo pipefail
+
+          cd "${HELM_DIR}"
+          helm dependency update "${CHART_NAME}"
+
+          extra_args=()
+          if [[ -n "${HELM_ADDITIONAL_ARGS}" ]]; then
+            read -r -a extra_args <<< "${HELM_ADDITIONAL_ARGS}"
+          fi
+
+          helm lint "${CHART_NAME}" --values "values-${ENVIRONMENT}.yaml" "${extra_args[@]}"

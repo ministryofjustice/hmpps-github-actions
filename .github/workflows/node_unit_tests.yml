@@ -13,6 +13,15 @@ on:
         required: false
         type: string
         default: 'npm_unit_test_artifacts'
+      test_results_artifact_path:
+        description: "The paths to the test results artifacts, relative to working_directory"
+        required: false
+        type: string
+        default: "test_results"
+      download_path:
+        description: 'Destination path for download-artifact action, relative to working_directory. If not provided, input is not used'
+        required: false
+        type: string
       node_version_file:
         description: "Passed to setup-node action to specify where to source the version of node from"
         required: false
@@ -27,6 +36,11 @@ on:
         required: false
         type: string
         default: "."
+      test-report-continue-on-error:
+        description: Whether a failure to publish the test report (e.g. a transient 404 downloading the artifact) should leave the job passing
+        type: boolean
+        default: false
+        required: false
 
 permissions:
   contents: read
@@ -49,14 +63,16 @@ jobs:
           --health-timeout 5s
           --health-retries 5
     steps:
-      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
       - name: Use Node.js ${{ inputs.node_version_file }}
-        uses: actions/setup-node@48b55a011bda9f5d6aeb4c2d9c7362e8dae4041e # v6
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version-file: ${{ inputs.working_directory }}/${{ inputs.node_version_file }}
       - name: restore cache
         id: restore-cache
-        uses: actions/cache/restore@27d5ce7f107fe9357f9df03efb73ab90386fccae # v5
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         env:
           cache-name: node-modules
         with:
@@ -64,27 +80,53 @@ jobs:
             ${{ inputs.working_directory }}/node_modules
             ~/.cache/Cypress
           key: ${{ runner.os }}-build-${{ env.cache-name }}-${{ hashFiles(format('{0}/package-lock.json', inputs.working_directory)) }}
-      - name: download the artifacts
-        uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c # v8
+      - name: download the artifacts to a custom path if provided
+        if: ${{ inputs.download_path != '' }}
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: npm_build_artifacts
+          path: ${{ inputs.working_directory == '.' && inputs.download_path || format('{0}/{1}', inputs.working_directory, inputs.download_path) }}
+      - name: download the artifacts to default path if custom path not provided
+        if: ${{ inputs.download_path == '' }}
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: npm_build_artifacts
           path: ${{ inputs.working_directory }}
       - name: unit tests
         id: unit-tests
         shell: bash
+        env:
+          NPM_SCRIPT: ${{ inputs.npm_script }}
         run: |
-          npm run ${{ inputs.npm_script }}
+          npm run "${NPM_SCRIPT}"
         # continue-on-error: true
         # Replacing the above with if: always()
+      - name: resolve artifact paths against the working directory
+        id: artifact-paths
+        if: ${{ !cancelled() }}
+        shell: bash
+        env:
+          ARTIFACT_PATHS: ${{ inputs.test_results_artifact_path }}
+          WORKING_DIRECTORY: ${{ inputs.working_directory }}
+        run: |
+          if [ "$WORKING_DIRECTORY" != "." ]; then
+            ARTIFACT_PATHS=$(sed -E "/^[[:space:]]*$/d; s|^(!?)|\1${WORKING_DIRECTORY%/}/|" <<< "$ARTIFACT_PATHS")
+          fi
+          {
+            echo "paths<<ARTIFACT_PATHS_EOF"
+            echo "$ARTIFACT_PATHS"
+            echo "ARTIFACT_PATHS_EOF"
+          } >> "$GITHUB_OUTPUT"
       - name: upload the artifacts
         if: ${{ !cancelled() }}
-        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: ${{ inputs.test_results_artifact_name }}
-          path: ${{ inputs.working_directory }}/test_results
+          path: ${{ steps.artifact-paths.outputs.paths }}
       - name: publish test report
         if: ${{ !cancelled() && github.event.repository.visibility == 'public' }}
-        uses: dorny/test-reporter@df6247429542221bc30d46a036ee47af1102c451 # v2
+        continue-on-error: ${{ inputs.test-report-continue-on-error }}
+        uses: dorny/test-reporter@cfe4f467e06cc05e761e95598cef167f4cdde525 # v3.3.1
         with:
           artifact: ${{ inputs.test_results_artifact_name }}
           name: Test Report
@@ -96,7 +138,7 @@ jobs:
           list-tests: 'failed'
       - name: fail the action if the tests failed
         if: ${{ steps.unit-tests.outcome == 'failure' }}
-        uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9
+        uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
         with:
           script: |
             core.setFailed('Unit tests failed')

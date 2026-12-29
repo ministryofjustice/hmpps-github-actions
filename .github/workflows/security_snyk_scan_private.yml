@@ -1,4 +1,4 @@
-name: Security Snyk dependency check (for privately hosted docker images)```
+name: Security Snyk dependency check (for privately hosted docker images)
 
 on:
   workflow_call:
@@ -16,7 +16,7 @@ on:
       severity:
         description: 'Customisable severity levels'
         required: false
-        default: 'HIGH,CRITICAL'
+        default: 'critical,high'
         type: string
       slack_include_summary:
         description: 'boolean to include a summary of vulnerabilities in the Slack message'
@@ -38,13 +38,22 @@ on:
         required: false
         default: ''
         type: string
+      image_ref:
+        description: Full image reference to scan (eg. ghcr.io/org/name:sha)
+        required: false
+        default: ''
+        type: string
     secrets:
       HMPPS_SRE_SLACK_BOT_TOKEN:
         description: 'Slack bot token'
         required: false
-      HMPPS_SNYK_API_KEY:
-        description: 'Snyk token'
-        required: true
+
+      HMPPS_SNYK_CLIENT_ID:
+        description: 'Snyk client ID'
+        required: false
+      HMPPS_SNYK_CLIENT_SECRET:
+        description: 'Snyk client secret'
+        required: false
 
 permissions:
   contents: read
@@ -61,22 +70,25 @@ jobs:
       contents: read
       actions: read
     steps:
-      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
-
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
       - name: Run Snyk Security Scan
         id: snyk-scan
-        uses: ministryofjustice/hmpps-github-shared-actions/.github/actions/snyk-scan@cd5eb88ee6b73a22548a64b8c7358a3bedc9516f # v1.0.13
+        uses: ministryofjustice/hmpps-github-shared-actions/.github/actions/snyk-scan@8cbe7e9a1468815373725a303e5b61e498fecd3c # v1.1.12
         with:
           subproject: ${{ inputs.subproject }}
           severity: ${{ inputs.severity }}
           scan_type: ${{ inputs.scan_type }}
           location: ${{ inputs.location }}
           github_token: ${{ secrets.GITHUB_TOKEN }}
-          snyk_token: ${{ secrets.HMPPS_SNYK_API_KEY }}
+          client_id: ${{ secrets.HMPPS_SNYK_CLIENT_ID }}
+          client_secret: ${{ secrets.HMPPS_SNYK_CLIENT_SECRET }}
           snyk_policy_path: ${{ inputs.snyk_policy_path }}
+          image_ref: ${{ inputs.image_ref }}
 
       - name: Snyk slack notification
-        uses: ministryofjustice/hmpps-github-shared-actions/.github/actions/slack_snyk_scan_notification@cd5eb88ee6b73a22548a64b8c7358a3bedc9516f # v1.0.13
+        uses: ministryofjustice/hmpps-github-shared-actions/.github/actions/slack_snyk_scan_notification@8cbe7e9a1468815373725a303e5b61e498fecd3c # v1.1.12
         if: (failure() || steps.snyk-scan.outcome == 'failure' || steps.snyk-scan.outputs.results_count > 0) && inputs.channel_id != 'NO_SLACK'
         with:
           title: 'Snyk'
@@ -86,3 +98,4 @@ jobs:
           subproject: ${{ inputs.subproject }}
           scan_context: ${{ inputs.scan_type }}
           summary: ${{ inputs.slack_include_summary && steps.snyk-scan.outputs.summary || '' }}
+          image_ref: ${{ inputs.image_ref }}
